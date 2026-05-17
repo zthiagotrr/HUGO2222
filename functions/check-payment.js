@@ -1,12 +1,6 @@
 const { getSupabase } = require("./lib/supabase");
-const crypto = require("crypto");
 
-function sha256(value) {
-  if (!value) return null;
-  return crypto.createHash("sha256").update(String(value).toLowerCase().trim()).digest("hex");
-}
-
-const GOTHAM_BASE = "https://api.gothampaybr.com";
+const PLAYPAYMENTS_BASE = "https://app.playpayments.com.br/api";
 
 function jsonResponse(statusCode, body) {
   return {
@@ -34,13 +28,12 @@ exports.handler = async (event) => {
     };
   }
 
-  const clientId = process.env.GOTHAM_CLIENT_ID;
-  const clientSecret = process.env.GOTHAM_CLIENT_SECRET;
+  const secretKey = process.env.PLAYPAYMENTS_SECRET_KEY;
 
-  if (!clientId || !clientSecret) {
+  if (!secretKey) {
     return jsonResponse(500, {
       success: false,
-      error: "Configure GOTHAM_CLIENT_ID e GOTHAM_CLIENT_SECRET nas variaveis de ambiente",
+      error: "Configure PLAYPAYMENTS_SECRET_KEY nas variaveis de ambiente",
     });
   }
 
@@ -62,11 +55,11 @@ exports.handler = async (event) => {
   let statusResp;
   let text = "";
   try {
-    statusResp = await fetch(`${GOTHAM_BASE}/api/v1/pix/cashin/${encodeURIComponent(transactionId)}`, {
+    statusResp = await fetch(`${PLAYPAYMENTS_BASE}/pix/status/${encodeURIComponent(transactionId)}`, {
       method: "GET",
       headers: {
-        "X-Client-Id": clientId,
-        "X-Client-Secret": clientSecret,
+        "Accept": "application/json",
+        "Authorization": `Bearer ${secretKey}`,
       },
       signal: controller.signal,
     });
@@ -89,10 +82,11 @@ exports.handler = async (event) => {
     return jsonResponse(statusResp.status, { success: false, error: text || "Erro ao consultar pagamento" });
   }
 
-  const rawStatus = (data.status || "PENDING").toUpperCase();
+  const root = data.data || data;
+  const rawStatus = (root.status || "pending").toUpperCase();
   const paid = rawStatus === "PAID" || rawStatus === "COMPLETED" || rawStatus === "APROVADO" || rawStatus === "CONCLUIDO";
   const status = paid ? "paid" : rawStatus.toLowerCase();
-  const paidAt = data.paidAt || data.paid_at || data.dataPagamento || null;
+  const paidAt = root.paid_at || root.paidAt || root.dataPagamento || null;
 
   try {
     const supabase = getSupabase();
@@ -124,77 +118,6 @@ exports.handler = async (event) => {
           headers["client-ip"] ||
           null;
         const clientUserAgent = headers["user-agent"] || null;
-        const cookieHeader = headers["cookie"] || "";
-        const fbpMatch = cookieHeader.match(/_fbp=([^;]+)/);
-        const fbcMatch = cookieHeader.match(/_fbc=([^;]+)/);
-        const fbp = fbpMatch ? fbpMatch[1] : null;
-        const fbc = fbcMatch ? fbcMatch[1] : null;
-        const referer = headers["referer"] || headers["origin"] || null;
-
-        // ── Facebook Conversions API ──────────────────────────────────
-        const fbToken = process.env.FACEBOOK_ACCESS_TOKEN;
-        const fbPixelId = process.env.FACEBOOK_PIXEL_ID || "4327697327497010";
-        if (fbToken && !fbToken.startsWith("COLE_")) {
-          const nameParts = (txData.customer_name || "").trim().split(/\s+/);
-          const emHash = sha256(txData.customer_email);
-          const phHash = sha256("55" + (txData.customer_phone || "").replace(/\D/g, ""));
-          const fnHash = sha256(nameParts[0]);
-          const lnHash = sha256(nameParts.slice(1).join(" ") || nameParts[0]);
-          const cpfHash = sha256((txData.customer_cpf || "").replace(/\D/g, ""));
-          const countryHash = sha256("br");
-
-          const userData = {};
-          if (emHash) userData.em = [emHash];
-          if (phHash) userData.ph = [phHash];
-          if (fnHash) userData.fn = [fnHash];
-          if (lnHash) userData.ln = [lnHash];
-          if (cpfHash) userData.external_id = [cpfHash];
-          if (countryHash) userData.country = [countryHash];
-          if (clientIp) userData.client_ip_address = clientIp;
-          if (clientUserAgent) userData.client_user_agent = clientUserAgent;
-          if (fbp) userData.fbp = fbp;
-          if (fbc) userData.fbc = fbc;
-
-          const fbEvent = {
-            event_name: "Purchase",
-            event_time: Math.floor(Date.now() / 1000),
-            action_source: "website",
-            event_id: transactionId,
-            user_data: userData,
-            custom_data: {
-              currency: "BRL",
-              value: amountValue,
-              content_ids: ["livro-falante"],
-              content_type: "product",
-              content_name: "Livro Falante",
-              num_items: 1,
-            },
-          };
-          if (referer) fbEvent.event_source_url = referer;
-
-          const fbPayload = { data: [fbEvent] };
-
-          try {
-            const fbResp = await fetch(
-              `https://graph.facebook.com/v20.0/${fbPixelId}/events?access_token=${encodeURIComponent(fbToken)}`,
-              {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(fbPayload),
-              }
-            );
-            const fbBody = await fbResp.text();
-            if (!fbResp.ok) {
-              console.error("[Facebook CAPI] Erro:", fbResp.status, fbBody);
-            } else {
-              console.log("[Facebook CAPI] Conversão enviada:", transactionId, fbBody);
-            }
-          } catch (e) {
-            console.error("[Facebook CAPI] Falha:", e);
-          }
-        } else {
-          console.warn("[Facebook CAPI] FACEBOOK_ACCESS_TOKEN não configurado");
-        }
 
         // ── Utmify Orders API ─────────────────────────────────────────
         const utmifyToken = process.env.UTMIFY_API_TOKEN || process.env.UTMIFY_PIXEL_ID;
@@ -208,7 +131,7 @@ exports.handler = async (event) => {
               },
               body: JSON.stringify({
                 orderId: transactionId,
-                platform: "GothamPay",
+                platform: "PlayPayments",
                 paymentMethod: "pix",
                 status: "paid",
                 createdAt: nowTs,

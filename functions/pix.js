@@ -1,6 +1,6 @@
 const { getSupabase } = require("./lib/supabase");
 
-const GOTHAM_BASE = "https://api.gothampaybr.com";
+const PLAYPAYMENTS_BASE = "https://app.playpayments.com.br/api";
 
 function jsonResponse(statusCode, body) {
   return {
@@ -69,13 +69,12 @@ exports.handler = async (event) => {
     };
   }
 
-  const clientId = process.env.GOTHAM_CLIENT_ID;
-  const clientSecret = process.env.GOTHAM_CLIENT_SECRET;
+  const secretKey = process.env.PLAYPAYMENTS_SECRET_KEY;
 
-  if (!clientId || !clientSecret) {
+  if (!secretKey) {
     return jsonResponse(500, {
       success: false,
-      error: "Configure GOTHAM_CLIENT_ID e GOTHAM_CLIENT_SECRET nas variaveis de ambiente",
+      error: "Configure PLAYPAYMENTS_SECRET_KEY nas variaveis de ambiente",
     });
   }
 
@@ -95,24 +94,28 @@ exports.handler = async (event) => {
   const customerPhone = (body.phone || body.customer_phone || `11${randDigits(9)}`).toString().replace(/\D/g, "");
   const cpfRaw = (body.cpf || body.document || body.customer_cpf || randDigits(11)).toString().replace(/\D/g, "");
   const customerCpf = cpfRaw.padEnd(11, "0").slice(0, 11);
-  const itemTitle = "Livro Falante";
+  const externalId = body.external_id || body.externalId || `cnh-${Date.now()}-${randId}`;
 
   const payload = {
-    nome: customerName,
-    cpf: customerCpf,
-    valor: amountNum,
-    descricao: itemTitle,
+    amount: amountNum,
+    customer: {
+      name: customerName,
+      email: customerEmail,
+      document: customerCpf,
+    },
+    external_id: externalId,
+    expires_in: 3600,
   };
 
   const headers = {
     "Content-Type": "application/json",
-    "X-Client-Id": clientId,
-    "X-Client-Secret": clientSecret,
+    "Accept": "application/json",
+    "Authorization": `Bearer ${secretKey}`,
   };
 
   let resp;
   try {
-    resp = await postWithRetry(`${GOTHAM_BASE}/api/v1/pix/cashin`, payload, headers);
+    resp = await postWithRetry(`${PLAYPAYMENTS_BASE}/pix`, payload, headers);
   } catch (err) {
     return jsonResponse(502, { success: false, error: "Falha ao conectar com gateway: " + String(err) });
   }
@@ -129,17 +132,19 @@ exports.handler = async (event) => {
     data = {};
   }
 
+  const root = data.data || data;
+
   const pixCode =
-    data.pixCode || data.brcode || data.payload || data.pix_code ||
-    data.qrcode || data.qr_code || data.emv || null;
+    root.pix_code || root.pixCode || root.brcode || root.payload ||
+    root.qrcode || root.qr_code || root.emv || null;
 
   const qrCodeImage =
-    data.qrCodeImage || data.qr_code_image || data.qrCode ||
-    data.qr_code || data.imagemQrCode || null;
+    root.qr_code_image || root.qrCodeImage || root.qrCode ||
+    root.qr_code_base64 || root.imagemQrCode || null;
 
   const transactionId =
-    data.id || data.transactionId || data.transaction_id ||
-    data.pedidoId || data.idTransacao || null;
+    root.transaction_id || root.transactionId || root.id ||
+    root.pedidoId || root.idTransacao || null;
 
   try {
     const supabase = getSupabase();
@@ -165,6 +170,6 @@ exports.handler = async (event) => {
     transaction_id: transactionId,
     transactionId,
     deposit_id: transactionId,
-    status: data.status || "PENDING",
+    status: root.status || "pending",
   });
 };
