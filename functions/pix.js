@@ -1,6 +1,6 @@
 const { getSupabase } = require("./lib/supabase");
 
-const PLAYPAYMENTS_BASE = "https://app.playpayments.com.br/api";
+const GOTHAM_BASE = "https://api.gothampaybr.com";
 
 function jsonResponse(statusCode, body) {
   return {
@@ -69,12 +69,13 @@ exports.handler = async (event) => {
     };
   }
 
-  const secretKey = process.env.PLAYPAYMENTS_SECRET_KEY;
+  const clientId = process.env.GOTHAM_CLIENT_ID;
+  const clientSecret = process.env.GOTHAM_CLIENT_SECRET;
 
-  if (!secretKey) {
+  if (!clientId || !clientSecret) {
     return jsonResponse(500, {
       success: false,
-      error: "Configure PLAYPAYMENTS_SECRET_KEY nas variaveis de ambiente",
+      error: "Configure GOTHAM_CLIENT_ID e GOTHAM_CLIENT_SECRET nas variaveis de ambiente",
     });
   }
 
@@ -94,28 +95,23 @@ exports.handler = async (event) => {
   const customerPhone = (body.phone || body.customer_phone || `11${randDigits(9)}`).toString().replace(/\D/g, "");
   const cpfRaw = (body.cpf || body.document || body.customer_cpf || randDigits(11)).toString().replace(/\D/g, "");
   const customerCpf = cpfRaw.padEnd(11, "0").slice(0, 11);
-  const externalId = body.external_id || body.externalId || `cnh-${Date.now()}-${randId}`;
 
   const payload = {
-    amount: amountNum,
-    customer: {
-      name: customerName,
-      email: customerEmail,
-      document: customerCpf,
-    },
-    external_id: externalId,
-    expires_in: 3600,
+    nome: customerName,
+    cpf: customerCpf,
+    valor: amountNum,
+    descricao: "Livro Falante",
   };
 
   const headers = {
     "Content-Type": "application/json",
-    "Accept": "application/json",
-    "Authorization": `Bearer ${secretKey}`,
+    "X-Client-Id": clientId,
+    "X-Client-Secret": clientSecret,
   };
 
   let resp;
   try {
-    resp = await postWithRetry(`${PLAYPAYMENTS_BASE}/pix`, payload, headers);
+    resp = await postWithRetry(`${GOTHAM_BASE}/api/v1/pix/cashin`, payload, headers);
   } catch (err) {
     return jsonResponse(502, { success: false, error: "Falha ao conectar com gateway: " + String(err) });
   }
@@ -132,19 +128,9 @@ exports.handler = async (event) => {
     data = {};
   }
 
-  const root = data.data || data;
-
-  const pixCode =
-    root.pix_code || root.pixCode || root.brcode || root.payload ||
-    root.qrcode || root.qr_code || root.emv || null;
-
-  const qrCodeImage =
-    root.qr_code_image || root.qrCodeImage || root.qrCode ||
-    root.qr_code_base64 || root.imagemQrCode || null;
-
-  const transactionId =
-    root.transaction_id || root.transactionId || root.id ||
-    root.pedidoId || root.idTransacao || null;
+  const pixCode = data.qr_code_text || data.brcode || data.payload || data.pix_code || null;
+  const qrCodeImage = data.qr_code || data.qrCodeImage || data.qr_code_image || null;
+  const transactionId = data.id || data.transactionId || data.transaction_id || null;
 
   try {
     const supabase = getSupabase();
@@ -170,6 +156,6 @@ exports.handler = async (event) => {
     transaction_id: transactionId,
     transactionId,
     deposit_id: transactionId,
-    status: root.status || "pending",
+    status: data.status || "PENDING",
   });
 };

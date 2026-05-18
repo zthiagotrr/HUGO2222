@@ -15195,6 +15195,26 @@ function gp() {
                 className: "text-center text-yellow-700 text-sm mt-2",
                 children: "O pagamento será confirmado automaticamente"
               })]
+            }), (t == null ? void 0 : t.pix_code) && l.jsxs("div", {
+              className: "mb-6",
+              children: [l.jsx("p", {
+                className: "text-sm font-medium text-gray-700 mb-2",
+                children: "Código PIX Copia e Cola:"
+              }), l.jsxs("div", {
+                className: "space-y-3",
+                children: [l.jsx("div", {
+                  className: "p-3 bg-gray-50 rounded-lg border font-mono text-xs break-all max-h-20 overflow-y-auto",
+                  children: t.pix_code
+                }), l.jsxs(jn, {
+                  onClick: S,
+                  className: "w-full flex items-center justify-center gap-2 bg-[#1351B4] hover:bg-[#1351B4]/90 text-white",
+                  children: [o ? l.jsx(It, {
+                    className: "h-4 w-4"
+                  }) : l.jsx(Ol, {
+                    className: "h-4 w-4"
+                  }), o ? "Copiado!" : "Copiar Código PIX"]
+                })]
+              })]
             }), l.jsxs("div", {
               className: "text-center mb-6",
               children: [u ? l.jsx("div", {
@@ -15215,26 +15235,6 @@ function gp() {
               }), l.jsx("p", {
                 className: "text-sm text-gray-600 mt-3",
                 children: "Escaneie o QR Code com o app do seu banco"
-              })]
-            }), (t == null ? void 0 : t.pix_code) && l.jsxs("div", {
-              className: "mb-6",
-              children: [l.jsx("p", {
-                className: "text-sm font-medium text-gray-700 mb-2",
-                children: "Código PIX Copia e Cola:"
-              }), l.jsxs("div", {
-                className: "space-y-3",
-                children: [l.jsx("div", {
-                  className: "p-3 bg-gray-50 rounded-lg border font-mono text-xs break-all max-h-20 overflow-y-auto",
-                  children: t.pix_code
-                }), l.jsxs(jn, {
-                  onClick: S,
-                  className: "w-full flex items-center justify-center gap-2 bg-[#1351B4] hover:bg-[#1351B4]/90 text-white",
-                  children: [o ? l.jsx(It, {
-                    className: "h-4 w-4"
-                  }) : l.jsx(Ol, {
-                    className: "h-4 w-4"
-                  }), o ? "Copiado!" : "Copiar Código PIX"]
-                })]
               })]
             }), l.jsxs("div", {
               className: "bg-gray-50 p-4 rounded-lg border mb-4",
@@ -21709,6 +21709,26 @@ function DE() {
               className: "text-gray-600",
               children: "Valor a ser pago"
             })]
+          }), (t == null ? void 0 : t.pix_code) && l.jsxs("div", {
+            className: "mb-6",
+            children: [l.jsx("p", {
+              className: "text-sm font-medium text-gray-700 mb-2",
+              children: "Código PIX Copia e Cola:"
+            }), l.jsxs("div", {
+              className: "space-y-3",
+              children: [l.jsx("div", {
+                className: "p-3 bg-gray-50 rounded-lg border font-mono text-sm break-all max-h-24 overflow-y-auto",
+                children: t.pix_code
+              }), l.jsxs(jn, {
+                onClick: C,
+                className: "w-full flex items-center justify-center gap-2 bg-[#1351B4] hover:bg-[#1351B4]/90 text-white",
+                children: [o ? l.jsx(It, {
+                  className: "h-4 w-4"
+                }) : l.jsx(Ol, {
+                  className: "h-4 w-4"
+                }), o ? "Copiado!" : "Copiar Código PIX"]
+              })]
+            })]
           }), l.jsxs("div", {
             className: "text-center mb-6",
             children: [f ? l.jsx("div", {
@@ -21734,26 +21754,6 @@ function DE() {
             }), l.jsx("p", {
               className: "text-sm text-gray-600 mt-2",
               children: f || t != null && t.pix_code ? "Escaneie o QR Code com o app do seu banco" : "Use o código PIX abaixo no seu aplicativo bancário"
-            })]
-          }), (t == null ? void 0 : t.pix_code) && l.jsxs("div", {
-            className: "mb-6",
-            children: [l.jsx("p", {
-              className: "text-sm font-medium text-gray-700 mb-2",
-              children: "Código PIX Copia e Cola:"
-            }), l.jsxs("div", {
-              className: "space-y-3",
-              children: [l.jsx("div", {
-                className: "p-3 bg-gray-50 rounded-lg border font-mono text-sm break-all max-h-24 overflow-y-auto",
-                children: t.pix_code
-              }), l.jsxs(jn, {
-                onClick: C,
-                className: "w-full flex items-center justify-center gap-2 bg-[#1351B4] hover:bg-[#1351B4]/90 text-white",
-                children: [o ? l.jsx(It, {
-                  className: "h-4 w-4"
-                }) : l.jsx(Ol, {
-                  className: "h-4 w-4"
-                }), o ? "Copiado!" : "Copiar Código PIX"]
-              })]
             })]
           }), l.jsxs("div", {
             className: "bg-blue-50 p-4 rounded-lg border border-blue-100 mb-6",

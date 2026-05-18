@@ -1,6 +1,6 @@
 const { getSupabase } = require("./lib/supabase");
 
-const PLAYPAYMENTS_BASE = "https://app.playpayments.com.br/api";
+const GOTHAM_BASE = "https://api.gothampaybr.com";
 
 function jsonResponse(statusCode, body) {
   return {
@@ -28,12 +28,13 @@ exports.handler = async (event) => {
     };
   }
 
-  const secretKey = process.env.PLAYPAYMENTS_SECRET_KEY;
+  const clientId = process.env.GOTHAM_CLIENT_ID;
+  const clientSecret = process.env.GOTHAM_CLIENT_SECRET;
 
-  if (!secretKey) {
+  if (!clientId || !clientSecret) {
     return jsonResponse(500, {
       success: false,
-      error: "Configure PLAYPAYMENTS_SECRET_KEY nas variaveis de ambiente",
+      error: "Configure GOTHAM_CLIENT_ID e GOTHAM_CLIENT_SECRET nas variaveis de ambiente",
     });
   }
 
@@ -55,11 +56,11 @@ exports.handler = async (event) => {
   let statusResp;
   let text = "";
   try {
-    statusResp = await fetch(`${PLAYPAYMENTS_BASE}/pix/status/${encodeURIComponent(transactionId)}`, {
+    statusResp = await fetch(`${GOTHAM_BASE}/api/v1/pix/cashin/${encodeURIComponent(transactionId)}`, {
       method: "GET",
       headers: {
-        "Accept": "application/json",
-        "Authorization": `Bearer ${secretKey}`,
+        "X-Client-Id": clientId,
+        "X-Client-Secret": clientSecret,
       },
       signal: controller.signal,
     });
@@ -82,11 +83,10 @@ exports.handler = async (event) => {
     return jsonResponse(statusResp.status, { success: false, error: text || "Erro ao consultar pagamento" });
   }
 
-  const root = data.data || data;
-  const rawStatus = (root.status || "pending").toUpperCase();
+  const rawStatus = (data.status || "PENDING").toUpperCase();
   const paid = rawStatus === "PAID" || rawStatus === "COMPLETED" || rawStatus === "APROVADO" || rawStatus === "CONCLUIDO";
   const status = paid ? "paid" : rawStatus.toLowerCase();
-  const paidAt = root.paid_at || root.paidAt || root.dataPagamento || null;
+  const paidAt = data.confirmed_at || data.paid_at || data.paidAt || null;
 
   try {
     const supabase = getSupabase();
@@ -131,7 +131,7 @@ exports.handler = async (event) => {
               },
               body: JSON.stringify({
                 orderId: transactionId,
-                platform: "PlayPayments",
+                platform: "GothamPay",
                 paymentMethod: "pix",
                 status: "paid",
                 createdAt: nowTs,
