@@ -110,75 +110,7 @@ exports.handler = async (event) => {
         const amountValue = Number(txData.amount) || 49.90;
         const amountCents = Math.round(amountValue * 100);
 
-        // Headers do cliente (vindos do polling do frontend)
-        const headers = event.headers || {};
-        const clientIp =
-          headers["x-forwarded-for"]?.split(",")[0]?.trim() ||
-          headers["x-real-ip"] ||
-          headers["client-ip"] ||
-          null;
-        const clientUserAgent = headers["user-agent"] || null;
 
-        // ── Utmify Orders API ─────────────────────────────────────────
-        const utmifyToken = process.env.UTMIFY_API_TOKEN || process.env.UTMIFY_PIXEL_ID;
-        if (utmifyToken) {
-          try {
-            const utmResp = await fetch("https://api.utmify.com.br/api-credentials/orders", {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                "x-api-token": utmifyToken,
-              },
-              body: JSON.stringify({
-                orderId: transactionId,
-                platform: "GothamPay",
-                paymentMethod: "pix",
-                status: "paid",
-                createdAt: nowTs,
-                approvedDate: nowTs,
-                refundedAt: null,
-                customer: {
-                  name: txData.customer_name || "",
-                  email: txData.customer_email || "",
-                  phone: (txData.customer_phone || "").replace(/\D/g, "") || null,
-                  document: (txData.customer_cpf || "").replace(/\D/g, "") || null,
-                  country: "BR",
-                  ip: clientIp,
-                },
-                products: [
-                  {
-                    id: "livro-falante",
-                    name: "Livro Falante",
-                    planId: null,
-                    planName: null,
-                    quantity: 1,
-                    priceInCents: amountCents,
-                  },
-                ],
-                trackingParameters: {
-                  src: null,
-                  sck: null,
-                  utm_source: null,
-                  utm_campaign: null,
-                  utm_medium: null,
-                  utm_content: null,
-                  utm_term: null,
-                },
-                commission: {
-                  totalPriceInCents: amountCents,
-                  gatewayFeeInCents: 0,
-                  userCommissionInCents: amountCents,
-                },
-                isTest: false,
-              }),
-            });
-            const utmBody = await utmResp.text();
-            if (!utmResp.ok) console.error("[Utmify] Resposta de erro:", utmResp.status, utmBody);
-            else console.log("[Utmify] Venda notificada com sucesso:", transactionId);
-          } catch (e) {
-            console.error("[Utmify] Falha ao notificar venda:", e);
-          }
-        }
       }
     } else {
       await supabase
